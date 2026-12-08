@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
+
+const BPM = 82
 
 function playTone(
   context: AudioContext,
@@ -14,6 +13,7 @@ function playTone(
 ) {
   const oscillator = context.createOscillator()
   const envelope = context.createGain()
+
   oscillator.type = 'triangle'
   oscillator.frequency.value = frequency
   envelope.gain.setValueAtTime(0.0001, time)
@@ -27,7 +27,7 @@ function playTone(
 
 function startBeat(context: AudioContext) {
   const output = context.createGain()
-  output.gain.value = 0.36
+  output.gain.value = 0.32
   output.connect(context.destination)
 
   const noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
@@ -36,16 +36,22 @@ function startBeat(context: AudioContext) {
     noiseData[index] = Math.random() * 2 - 1
   }
 
-  const bpm = 82
-  const stepLength = 60 / bpm / 4
   const melody = [196, 233.08, 261.63, 233.08, 174.61, 207.65, 233.08, 207.65]
+  const stepLength = 60 / BPM / 4
   let step = 0
   let nextTime = context.currentTime + 0.04
 
   const schedule = () => {
     while (nextTime < context.currentTime + 0.12) {
       if (step % 4 === 0) {
-        playTone(context, output, nextTime, melody[(step / 4) % melody.length], 0.3, 0.12)
+        playTone(
+          context,
+          output,
+          nextTime,
+          melody[(step / 4) % melody.length],
+          0.3,
+          0.12,
+        )
 
         const kick = context.createOscillator()
         const kickEnvelope = context.createGain()
@@ -103,9 +109,8 @@ function startBeat(context: AudioContext) {
 }
 
 function App() {
-  const [count, setCount] = useState(0)
-  const [musicPlaying, setMusicPlaying] = useState(false)
-  const [musicError, setMusicError] = useState('')
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [audioError, setAudioError] = useState('')
   const audioContext = useRef<AudioContext | null>(null)
   const beatTimer = useRef<number | null>(null)
 
@@ -119,185 +124,137 @@ function App() {
   }, [])
 
   async function toggleMusic() {
-    setMusicError('')
+    setAudioError('')
+
     try {
       if (!audioContext.current) {
         audioContext.current = new window.AudioContext()
       }
       const context = audioContext.current
 
-      if (musicPlaying) {
+      if (isPlaying) {
         if (beatTimer.current !== null) {
           window.clearInterval(beatTimer.current)
           beatTimer.current = null
         }
         await context.suspend()
-        setMusicPlaying(false)
+        setIsPlaying(false)
         return
       }
 
       await context.resume()
       beatTimer.current = startBeat(context)
-      setMusicPlaying(true)
+      setIsPlaying(true)
     } catch {
-      setMusicError('Nem sikerült elindítani a zenét.')
+      setAudioError('A zene most nem indítható el. Próbáld újra.')
     }
   }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <main className="soundscape">
+      <header className="soundscape-header">
+        <a className="brand" href="#home" aria-label="F-HUB kezdőlap">
+          f<span>-</span>hub
+        </a>
+        <span className="status">
+          <i className={isPlaying ? 'status-dot active' : 'status-dot'} />
+          {isPlaying ? 'MOST SZÓL' : 'KAPCSOLÓDJ KI'}
+        </span>
+      </header>
+
+      <section className="headphone-scene" id="home" aria-label="Lebegő fejhallgató">
+        <div className="scene-glow" />
+        <div className="orbit orbit-back" />
+        <div className="orbit orbit-front" />
+        <div className={`sound-waves${isPlaying ? ' playing' : ''}`} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+          <span />
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
+
+        <div className="headphones">
+          <svg
+            className="headphone-art"
+            viewBox="0 0 360 340"
+            role="img"
+            aria-labelledby="headphone-title"
+          >
+            <title id="headphone-title">Mosolygós, lila rajzfilm fejhallgató</title>
+            <defs>
+              <linearGradient id="band" x1="52" x2="312" y1="70" y2="250">
+                <stop stopColor="#e2bbff" />
+                <stop offset=".48" stopColor="#a969ff" />
+                <stop offset="1" stopColor="#7541dc" />
+              </linearGradient>
+              <linearGradient id="cup" x1="82" x2="288" y1="130" y2="265">
+                <stop stopColor="#ffc2ef" />
+                <stop offset=".5" stopColor="#c97bff" />
+                <stop offset="1" stopColor="#9952ef" />
+              </linearGradient>
+              <linearGradient id="pad" x1="100" x2="260" y1="160" y2="260">
+                <stop stopColor="#382153" />
+                <stop offset="1" stopColor="#201432" />
+              </linearGradient>
+              <filter id="headphone-shadow" x="-30%" y="-30%" width="160%" height="180%">
+                <feDropShadow dx="0" dy="20" floodColor="#9b55ff" floodOpacity=".3" stdDeviation="14" />
+              </filter>
+            </defs>
+            <g filter="url(#headphone-shadow)" stroke="#241538" strokeLinejoin="round" strokeWidth="9">
+              <path
+                d="M75 186v-24C75 91 122 42 180 42s105 49 105 120v24"
+                fill="none"
+                stroke="#241538"
+                strokeLinecap="round"
+                strokeWidth="34"
+              />
+              <path
+                d="M75 183v-21C75 91 122 42 180 42s105 49 105 120v21"
+                fill="none"
+                stroke="url(#band)"
+                strokeLinecap="round"
+                strokeWidth="22"
+              />
+              <path d="M77 155h35v108H77c-16 0-29-13-29-29v-50c0-16 13-29 29-29Z" fill="url(#cup)" />
+              <path d="M283 155h-35v108h35c16 0 29-13 29-29v-50c0-16-13-29-29-29Z" fill="url(#cup)" />
+              <path d="M87 169h19v80H87c-8 0-14-6-14-14v-52c0-8 6-14 14-14Z" fill="url(#pad)" strokeWidth="7" />
+              <path d="M273 169h-19v80h19c8 0 14-6 14-14v-52c0-8-6-14-14-14Z" fill="url(#pad)" strokeWidth="7" />
+              <path d="M138 76c10-9 24-15 39-16" fill="none" stroke="#f6ddff" strokeLinecap="round" strokeWidth="7" />
+              <path d="M81 176v19" fill="none" stroke="#ffe2ff" strokeLinecap="round" strokeWidth="6" />
+              <path d="M279 176v19" fill="none" stroke="#ffe2ff" strokeLinecap="round" strokeWidth="6" />
+            </g>
+            <g className="headphone-face">
+              <ellipse cx="153" cy="197" rx="5.5" ry="8" fill="#241538" />
+              <ellipse cx="207" cy="197" rx="5.5" ry="8" fill="#241538" />
+              <path d="M164 213c9 9 23 9 32 0" fill="none" stroke="#241538" strokeLinecap="round" strokeWidth="5" />
+              <ellipse cx="137" cy="208" rx="8" ry="4" fill="#ff91c8" opacity=".8" />
+              <ellipse cx="223" cy="208" rx="8" ry="4" fill="#ff91c8" opacity=".8" />
+            </g>
+            <path d="m60 96 5 11 11 5-11 5-5 11-5-11-11-5 11-5 5-11Zm244 42 4 9 9 4-9 4-4 9-4-9-9-4 9-4 4-9Z" fill="#d2ff73" />
+            <circle cx="103" cy="91" r="5" fill="#73e8ff" />
+            <circle cx="265" cy="102" r="4" fill="#ff9dda" />
+          </svg>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
+        <div className="floor-shadow" />
+        <span className="scene-caption">82 BPM <b>·</b> F-HUB ORIGINAL</span>
       </section>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-
-      <div className={`floating-headphones${musicPlaying ? ' is-playing' : ''}`}>
-        <div className="headphone-sparkle sparkle-one" aria-hidden="true">✦</div>
-        <div className="headphone-sparkle sparkle-two" aria-hidden="true">✦</div>
+      <footer className="player">
+        <p className="player-hint">{isPlaying ? 'Lélegezz. Engedd el.' : 'Egy gombnyomás, és indul a flow.'}</p>
         <button
-          className="headphone-button"
+          className={`play-button${isPlaying ? ' playing' : ''}`}
           type="button"
           onClick={() => void toggleMusic()}
-          aria-label={musicPlaying ? 'Zene megállítása' : 'Zene indítása'}
-          aria-pressed={musicPlaying}
+          aria-label={isPlaying ? 'Zene megállítása' : 'Zene indítása'}
+          aria-pressed={isPlaying}
         >
-          <svg viewBox="0 0 180 170" role="img" aria-label="Lebegő, mosolygós fejhallgató">
-            <defs>
-              <linearGradient id="headband" x1="37" x2="142" y1="31" y2="122" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#c692ff" />
-                <stop offset="1" stopColor="#7445d7" />
-              </linearGradient>
-              <linearGradient id="earcups" x1="42" x2="140" y1="88" y2="142" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#ffb5dc" />
-                <stop offset="1" stopColor="#a775ff" />
-              </linearGradient>
-            </defs>
-            <ellipse cx="90" cy="148" rx="43" ry="8" fill="#8061a5" opacity=".18" />
-            <path d="M37 94V73a53 53 0 0 1 106 0v21" fill="none" stroke="#291d3a" strokeLinecap="round" strokeWidth="23" />
-            <path d="M37 91V73a53 53 0 0 1 106 0v18" fill="none" stroke="url(#headband)" strokeLinecap="round" strokeWidth="15" />
-            <rect x="23" y="82" width="38" height="59" rx="17" fill="#291d3a" />
-            <rect x="119" y="82" width="38" height="59" rx="17" fill="#291d3a" />
-            <rect x="27" y="84" width="31" height="52" rx="14" fill="url(#earcups)" />
-            <rect x="122" y="84" width="31" height="52" rx="14" fill="url(#earcups)" />
-            <rect x="35" y="94" width="15" height="33" rx="7.5" fill="#44305d" />
-            <rect x="130" y="94" width="15" height="33" rx="7.5" fill="#44305d" />
-            <path d="M75 101c0-5 3-8 6-8s6 3 6 8" fill="none" stroke="#281d39" strokeLinecap="round" strokeWidth="4" />
-            <path d="M96 101c0-5 3-8 6-8s6 3 6 8" fill="none" stroke="#281d39" strokeLinecap="round" strokeWidth="4" />
-            <path d="M84 113c4 5 10 5 14 0" fill="none" stroke="#281d39" strokeLinecap="round" strokeWidth="3.5" />
-            <circle cx="75" cy="110" r="4" fill="#ff91c7" opacity=".8" />
-            <circle cx="109" cy="110" r="4" fill="#ff91c7" opacity=".8" />
-            <path d="m47 44 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Zm88 12 2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" fill="#c6f979" />
-          </svg>
-          <span className="headphone-caption">
-            {musicPlaying ? 'PAUSE' : 'PLAY A BEAT'}
-          </span>
+          <span className="play-icon" aria-hidden="true">{isPlaying ? 'Ⅱ' : '▶'}</span>
+          {isPlaying ? 'SZÜNET' : 'INDÍTÁS'}
         </button>
-        <span className="headphone-waves" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-        {musicError && <span className="headphone-error" role="alert">{musicError}</span>}
-      </div>
-    </>
+        {audioError && <p className="audio-error" role="alert">{audioError}</p>}
+      </footer>
+    </main>
   )
 }
 
