@@ -181,7 +181,7 @@ function App() {
             role="img"
             aria-labelledby="headphone-title"
           >
-            <title id="headphone-title">Mosolygós, lila rajzfilm fejhallgató</title>
+            <title id="headphone-title">Lila, over-ear rajzfilm fejhallgató</title>
             <defs>
               <linearGradient id="band" x1="52" x2="312" y1="70" y2="250">
                 <stop stopColor="#e2bbff" />
@@ -189,9 +189,9 @@ function App() {
                 <stop offset="1" stopColor="#7541dc" />
               </linearGradient>
               <linearGradient id="cup" x1="82" x2="288" y1="130" y2="265">
-                <stop stopColor="#ffc2ef" />
-                <stop offset=".5" stopColor="#c97bff" />
-                <stop offset="1" stopColor="#9952ef" />
+                <stop stopColor="#f4a8df" />
+                <stop offset=".5" stopColor="#bd78f5" />
+                <stop offset="1" stopColor="#8549dc" />
               </linearGradient>
               <linearGradient id="pad" x1="100" x2="260" y1="160" y2="260">
                 <stop stopColor="#382153" />
@@ -203,37 +203,45 @@ function App() {
             </defs>
             <g filter="url(#headphone-shadow)" stroke="#241538" strokeLinejoin="round" strokeWidth="9">
               <path
-                d="M75 186v-24C75 91 122 42 180 42s105 49 105 120v24"
+                d="M75 180v-18C75 91 122 42 180 42s105 49 105 120v18"
                 fill="none"
                 stroke="#241538"
                 strokeLinecap="round"
-                strokeWidth="34"
+                strokeWidth="39"
               />
               <path
-                d="M75 183v-21C75 91 122 42 180 42s105 49 105 120v21"
+                d="M75 178v-16C75 91 122 42 180 42s105 49 105 120v16"
                 fill="none"
                 stroke="url(#band)"
                 strokeLinecap="round"
-                strokeWidth="22"
+                strokeWidth="28"
               />
-              <path d="M77 155h35v108H77c-16 0-29-13-29-29v-50c0-16 13-29 29-29Z" fill="url(#cup)" />
-              <path d="M283 155h-35v108h35c16 0 29-13 29-29v-50c0-16-13-29-29-29Z" fill="url(#cup)" />
-              <path d="M87 169h19v80H87c-8 0-14-6-14-14v-52c0-8 6-14 14-14Z" fill="url(#pad)" strokeWidth="7" />
-              <path d="M273 169h-19v80h19c8 0 14-6 14-14v-52c0-8-6-14-14-14Z" fill="url(#pad)" strokeWidth="7" />
-              <path d="M138 76c10-9 24-15 39-16" fill="none" stroke="#f6ddff" strokeLinecap="round" strokeWidth="7" />
-              <path d="M81 176v19" fill="none" stroke="#ffe2ff" strokeLinecap="round" strokeWidth="6" />
-              <path d="M279 176v19" fill="none" stroke="#ffe2ff" strokeLinecap="round" strokeWidth="6" />
+              <path
+                d="M111 150v-20c0-47 28-77 69-77s69 30 69 77v20"
+                fill="none"
+                stroke="#38244f"
+                strokeLinecap="round"
+                strokeWidth="14"
+              />
+              <path d="M135 76c12-10 26-15 40-16" fill="none" stroke="#f6ddff" strokeLinecap="round" strokeWidth="6" />
+              <path d="M78 146h35v123H82c-20 0-36-16-36-36v-50c0-20 13-37 32-37Z" transform="translate(12 7)" fill="#513071" />
+              <path d="M282 146h-35v123h31c20 0 36-16 36-36v-50c0-20-13-37-32-37Z" transform="translate(-12 7)" fill="#513071" />
+              <path d="M78 146h35v123H82c-20 0-36-16-36-36v-50c0-20 13-37 32-37Z" fill="url(#cup)" />
+              <path d="M282 146h-35v123h31c20 0 36-16 36-36v-50c0-20-13-37-32-37Z" fill="url(#cup)" />
+              <path d="M87 162h19v96H87c-8 0-14-7-14-15v-66c0-8 6-15 14-15Z" fill="url(#pad)" strokeWidth="7" />
+              <path d="M273 162h-19v96h19c8 0 14-7 14-15v-66c0-8-6-15-14-15Z" fill="url(#pad)" strokeWidth="7" />
+              <path d="M81 157v18m198-18v18" fill="none" stroke="#ffe2ff" strokeLinecap="round" strokeWidth="5" />
+              <path d="M52 238v-29m256 29v-29" fill="none" stroke="#f7c3ef" strokeLinecap="round" strokeWidth="4" opacity=".8" />
             </g>
-            <g className="headphone-face">
-              <ellipse cx="153" cy="197" rx="5.5" ry="8" fill="#241538" />
-              <ellipse cx="207" cy="197" rx="5.5" ry="8" fill="#241538" />
-              <path d="M164 213c9 9 23 9 32 0" fill="none" stroke="#241538" strokeLinecap="round" strokeWidth="5" />
-              <ellipse cx="137" cy="208" rx="8" ry="4" fill="#ff91c8" opacity=".8" />
-              <ellipse cx="223" cy="208" rx="8" ry="4" fill="#ff91c8" opacity=".8" />
+            <g fill="none" stroke="#f3d9ff" strokeWidth="3">
+              <circle cx="62" cy="198" r="16" opacity=".7" />
+              <circle cx="62" cy="198" r="9" opacity=".4" />
+              <circle cx="62" cy="198" r="4" fill="#d8b5ff" stroke="none" />
+              <circle cx="298" cy="198" r="16" opacity=".7" />
+              <circle cx="298" cy="198" r="9" opacity=".4" />
+              <circle cx="298" cy="198" r="4" fill="#d8b5ff" stroke="none" />
             </g>
-            <path d="m60 96 5 11 11 5-11 5-5 11-5-11-11-5 11-5 5-11Zm244 42 4 9 9 4-9 4-4 9-4-9-9-4 9-4 4-9Z" fill="#d2ff73" />
-            <circle cx="103" cy="91" r="5" fill="#73e8ff" />
-            <circle cx="265" cy="102" r="4" fill="#ff9dda" />
+            <path d="M50 248h17m226 0h17" fill="none" stroke="#ffe1fa" strokeLinecap="round" strokeWidth="3" opacity=".72" />
           </svg>
         </div>
         <div className="floor-shadow" />

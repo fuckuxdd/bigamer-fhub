@@ -140,13 +140,12 @@
   display: block;
   width: 100%;
   overflow: visible;
-  filter: drop-shadow(0 20px 34px rgb(119 67 193 / 25%));
-}
-
-.headphone-face {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: face-bob 4.8s ease-in-out infinite;
+  filter:
+    drop-shadow(0 20px 34px rgb(119 67 193 / 28%))
+    drop-shadow(13px 18px 14px rgb(0 0 0 / 38%));
+  transform: perspective(850px) rotateY(-18deg) rotateX(7deg) rotateZ(-3deg);
+  transform-origin: 50% 55%;
+  transform-style: preserve-3d;
 }
 
 .sound-waves {
@@ -294,16 +293,6 @@
   }
   50% {
     transform: translateY(-15px) rotate(1deg);
-  }
-}
-
-@keyframes face-bob {
-  0%,
-  100% {
-    transform: translateY(1px);
-  }
-  50% {
-    transform: translateY(-2px);
   }
 }
 
