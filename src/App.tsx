@@ -1,4 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  createRandomPatches,
+  formatParameter,
+  getParameterSet,
+  PARAMETER_SPECS,
+  playSynthPatch,
+  renderPatchMp3,
+  WAVEFORM_LABELS,
+  type SynthParameter,
+  type SynthPatch,
+} from './synth'
 import './App.css'
 
 const BPM = 82
@@ -111,6 +122,12 @@ function startBeat(context: AudioContext) {
 function App() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [audioError, setAudioError] = useState('')
+  const [patches, setPatches] = useState(createRandomPatches)
+  const [selectedPatchId, setSelectedPatchId] = useState(1)
+  const [editingPatchId, setEditingPatchId] = useState<number | null>(null)
+  const [playingPatchId, setPlayingPatchId] = useState<number | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportMessage, setExportMessage] = useState('')
   const audioContext = useRef<AudioContext | null>(null)
   const beatTimer = useRef<number | null>(null)
 
@@ -150,12 +167,79 @@ function App() {
     }
   }
 
+  function randomizePatches() {
+    setPatches(createRandomPatches())
+    setSelectedPatchId(1)
+    setEditingPatchId(null)
+    setExportMessage('')
+  }
+
+  function updateParameter(patchId: number, key: SynthParameter, value: number) {
+    setPatches((current) =>
+      current.map((patch) =>
+        patch.id === patchId
+          ? { ...patch, parameters: { ...patch.parameters, [key]: value } }
+          : patch,
+      ),
+    )
+  }
+
+  async function triggerPatch(patch: SynthPatch) {
+    setSelectedPatchId(patch.id)
+    setPlayingPatchId(patch.id)
+    setAudioError('')
+
+    try {
+      if (!audioContext.current) {
+        audioContext.current = new window.AudioContext()
+      }
+      await playSynthPatch(audioContext.current, patch, 48 + (patch.id * 7) % 25)
+    } catch (error) {
+      setAudioError(
+        `A hang lejátszása nem sikerült: ${error instanceof Error ? error.message : 'ismeretlen hiba'}`,
+      )
+    } finally {
+      window.setTimeout(() => {
+        setPlayingPatchId((current) => current === patch.id ? null : current)
+      }, 450)
+    }
+  }
+
+  async function downloadMp3() {
+    const patch = patches.find((item) => item.id === selectedPatchId) ?? patches[0]
+    if (!patch || isExporting) return
+
+    setIsExporting(true)
+    setExportMessage('')
+
+    try {
+      const blob = await renderPatchMp3(patch)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `f-hub-${patch.name.toLowerCase().replaceAll(' ', '-')}.mp3`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setExportMessage(`${patch.name} — MP3 letöltve.`)
+    } catch (error) {
+      setExportMessage(
+        `Az MP3 export nem sikerült: ${error instanceof Error ? error.message : 'ismeretlen hiba'}`,
+      )
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const editingPatch = patches.find((patch) => patch.id === editingPatchId)
+
   return (
     <main className="soundscape">
+      <div className="hero-screen">
       <header className="soundscape-header">
         <a className="brand" href="#home" aria-label="F-HUB kezdőlap">
           f<span>-</span>hub
         </a>
+        <a className="lab-link" href="#sound-lab">SOUND LAB <span aria-hidden="true">↓</span></a>
         <span className="status">
           <i className={isPlaying ? 'status-dot active' : 'status-dot'} />
           {isPlaying ? 'MOST SZÓL' : 'KAPCSOLÓDJ KI'}
@@ -179,9 +263,8 @@ function App() {
             className="headphone-art"
             viewBox="0 0 360 340"
             role="img"
-            aria-labelledby="headphone-title"
+            aria-label="Lila, térhatású over-ear fejhallgató"
           >
-            <title id="headphone-title">Lila, over-ear rajzfilm fejhallgató</title>
             <defs>
               <linearGradient id="band" x1="52" x2="312" y1="70" y2="250">
                 <stop stopColor="#e2bbff" />
@@ -262,7 +345,142 @@ function App() {
         </button>
         {audioError && <p className="audio-error" role="alert">{audioError}</p>}
       </footer>
+      </div>
+
+      <section className="synth-lab" id="sound-lab">
+        <div className="lab-heading">
+          <div>
+            <p className="lab-kicker">F-HUB / RANDOM LAB</p>
+            <h1>Véletlenből hang.</h1>
+            <p className="lab-description">
+              Minden frissítés új hangokat kever ki. Indíts egy padot, aztán formáld a sajátodra.
+            </p>
+          </div>
+          <button className="randomize-button" type="button" onClick={randomizePatches}>
+            <span aria-hidden="true">↻</span> ÚJ HANGOK
+          </button>
+        </div>
+
+        <div className="patch-grid">
+          {patches.map((patch, index) => (
+            <article
+              className={`patch-card${playingPatchId === patch.id ? ' patch-active' : ''}${selectedPatchId === patch.id ? ' patch-selected' : ''}`}
+              key={patch.id}
+            >
+              <button
+                className="patch-trigger"
+                type="button"
+                onClick={() => void triggerPatch(patch)}
+                aria-label={`${patch.name}, ${WAVEFORM_LABELS[patch.waveform]} hang lejátszása`}
+              >
+                <span className="patch-number">PATCH {String(index + 1).padStart(2, '0')}</span>
+                <WaveformIcon waveform={patch.waveform} />
+                <strong>{patch.name}</strong>
+                <span className="patch-wave">{WAVEFORM_LABELS[patch.waveform]}</span>
+              </button>
+              <button
+                className="patch-settings"
+                type="button"
+                onClick={() => {
+                  setSelectedPatchId(patch.id)
+                  setEditingPatchId((current) => current === patch.id ? null : patch.id)
+                }}
+                aria-label={`${patch.name} hangbeállításai`}
+                aria-expanded={editingPatchId === patch.id}
+              >
+                <SettingsIcon />
+              </button>
+            </article>
+          ))}
+        </div>
+
+        {editingPatch && (
+          <section className="parameter-panel" aria-label={`${editingPatch.name} hangbeállításai`}>
+            <div className="parameter-heading">
+              <div>
+                <p className="panel-kicker">
+                  PATCH {String(editingPatch.id).padStart(2, '0')} / {WAVEFORM_LABELS[editingPatch.waveform]}
+                </p>
+                <h2>{editingPatch.name}</h2>
+              </div>
+              <button
+                className="close-panel"
+                type="button"
+                onClick={() => setEditingPatchId(null)}
+                aria-label="Beállítások bezárása"
+              >
+                ×
+              </button>
+            </div>
+            <div className="parameter-grid">
+              {getParameterSet(editingPatch.waveform).map((key) => {
+                const spec = PARAMETER_SPECS[key]
+                return (
+                  <label className="parameter-control" key={key}>
+                    <span className="parameter-label">
+                      <span>{spec.label}</span>
+                      <output>{formatParameter(key, editingPatch.parameters[key])}</output>
+                    </span>
+                    <input
+                      type="range"
+                      min={spec.min}
+                      max={spec.max}
+                      step={spec.step}
+                      value={editingPatch.parameters[key]}
+                      onChange={(event) =>
+                        updateParameter(editingPatch.id, key, Number(event.currentTarget.value))
+                      }
+                    />
+                  </label>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        <div className="export-bar">
+          <div>
+            <p className="export-kicker">A KIVÁLASZTOTT PATCHBŐL</p>
+            <p className="export-copy">8 hangos loop · MP3 · 192 kbps</p>
+          </div>
+          <button
+            className="export-button"
+            type="button"
+            onClick={() => void downloadMp3()}
+            disabled={isExporting}
+          >
+            {isExporting ? 'RENDERELÉS…' : '↓ MP3 LETÖLTÉSE'}
+          </button>
+        </div>
+        {exportMessage && <p className="export-message" role="status">{exportMessage}</p>}
+      </section>
     </main>
+  )
+}
+
+function WaveformIcon({ waveform }: { waveform: SynthPatch['waveform'] }) {
+  const paths: Record<SynthPatch['waveform'], string> = {
+    sine: 'M2 20c6 0 6-16 12-16s6 16 12 16 6-16 12-16 6 16 12 16',
+    triangle: 'M2 20 14 4l12 16L38 4l12 16',
+    sawtooth: 'M2 20 14 4v16L26 4v16L38 4v16L50 4',
+    pulse: 'M2 20h8V4h14v16h8V4h18',
+    wavetable: 'M2 12c4-13 8 13 12 0s8-13 12 0 8 13 12 0 8-13 12 0',
+  }
+
+  return (
+    <svg className="waveform-icon" viewBox="0 0 54 24" aria-hidden="true">
+      <path d={paths[waveform]} />
+    </svg>
+  )
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 17h16" />
+      <circle cx="9" cy="7" r="2" />
+      <circle cx="15" cy="17" r="2" />
+    </svg>
   )
 }
 
