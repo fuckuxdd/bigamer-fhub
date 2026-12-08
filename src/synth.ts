@@ -26,15 +26,39 @@ export const PARAMETER_SPECS = {
   harmonics: { label: 'Harmonics', min: 4, max: 30, step: 1, unit: '' },
   morph: { label: 'Table morph', min: 0, max: 1, step: 0.01, unit: '%' },
   width: { label: 'Pulse width', min: 0.15, max: 0.85, step: 0.01, unit: '%' },
-  reverb: { label: 'Reverb mix', min: 0, max: 0.8, step: 0.01, unit: '%' },
-  delay: { label: 'Delay mix', min: 0, max: 0.8, step: 0.01, unit: '%' },
+  unison: { label: 'Unison voices', min: 1, max: 12, step: 1, unit: '' },
+  spread: { label: 'Stereo spread', min: 0, max: 100, step: 1, unit: '%' },
+  reverb: { label: 'Reverb mix', min: 0, max: 1, step: 0.01, unit: '%' },
+  delay: { label: 'Echo feedback', min: 0, max: 1, step: 0.01, unit: '%' },
+  delayBeats: { label: 'Echo timing', min: 1, max: 2, step: 1, unit: 'beat' },
 } as const
 
 export type SynthParameter = keyof typeof PARAMETER_SPECS
 
 const PARAMETER_SETS: Record<Waveform, readonly SynthParameter[]> = {
-  sine: ['attack', 'release', 'cutoff', 'detune', 'reverb', 'delay'],
-  triangle: ['attack', 'decay', 'sustain', 'release', 'detune', 'reverb', 'delay'],
+  sine: [
+    'attack',
+    'release',
+    'cutoff',
+    'detune',
+    'unison',
+    'spread',
+    'reverb',
+    'delay',
+    'delayBeats',
+  ],
+  triangle: [
+    'attack',
+    'decay',
+    'sustain',
+    'release',
+    'detune',
+    'unison',
+    'spread',
+    'reverb',
+    'delay',
+    'delayBeats',
+  ],
   sawtooth: [
     'attack',
     'decay',
@@ -42,8 +66,11 @@ const PARAMETER_SETS: Record<Waveform, readonly SynthParameter[]> = {
     'release',
     'cutoff',
     'resonance',
+    'unison',
+    'spread',
     'reverb',
     'delay',
+    'delayBeats',
   ],
   pulse: [
     'attack',
@@ -53,7 +80,11 @@ const PARAMETER_SETS: Record<Waveform, readonly SynthParameter[]> = {
     'width',
     'cutoff',
     'resonance',
+    'unison',
+    'spread',
+    'reverb',
     'delay',
+    'delayBeats',
   ],
   wavetable: [
     'attack',
@@ -65,8 +96,11 @@ const PARAMETER_SETS: Record<Waveform, readonly SynthParameter[]> = {
     'cutoff',
     'resonance',
     'detune',
+    'unison',
+    'spread',
     'reverb',
     'delay',
+    'delayBeats',
   ],
 }
 
@@ -88,9 +122,16 @@ function randomBetween(min: number, max: number, step: number) {
 
 function randomParameter(key: SynthParameter) {
   const { min, max, step } = PARAMETER_SPECS[key]
-  if (key === 'reverb' || key === 'delay') {
-    return Math.random() < 0.28 ? 0 : randomBetween(0.12, max, step)
+  if (key === 'delayBeats') {
+    return Math.random() < 0.5 ? 1 : 2
   }
+  if (key === 'unison') {
+    return randomBetween(min, Math.min(7, max), step)
+  }
+  if (key === 'reverb' || key === 'delay') {
+    return Math.random() < 0.18 ? 0 : randomBetween(0.22, max, step)
+  }
+  if (key === 'spread') return randomBetween(18, max, step)
   return randomBetween(min, max, step)
 }
 
@@ -115,14 +156,29 @@ export function getParameterSet(waveform: Waveform) {
 
 export function formatParameter(key: SynthParameter, value: number) {
   const unit = PARAMETER_SPECS[key].unit
+  if (key === 'delayBeats') {
+    return value === 1 ? '1/4 note' : '1/2 note'
+  }
   if (key === 'cutoff' && value >= 1000) {
     return `${(value / 1000).toFixed(1)} kHz`
   }
-  if (key === 'sustain' || key === 'morph' || key === 'width' || key === 'reverb' || key === 'delay') {
+  if (
+    key === 'sustain' ||
+    key === 'morph' ||
+    key === 'width' ||
+    key === 'reverb' ||
+    key === 'delay'
+  ) {
     return `${Math.round(value * 100)}%`
+  }
+  if (key === 'spread') {
+    return `${Math.round(value)}%`
   }
   if (key === 'harmonics') {
     return String(Math.round(value))
+  }
+  if (key === 'unison') {
+    return `${Math.round(value)} voice${value === 1 ? '' : 's'}`
   }
   return `${value.toFixed(key === 'resonance' ? 1 : 2)}${unit ? ` ${unit}` : ''}`
 }
@@ -151,19 +207,40 @@ function createPeriodicWave(context: BaseAudioContext, patch: SynthPatch) {
   return context.createPeriodicWave(real, imaginary)
 }
 
+const impulseCache = new WeakMap<BaseAudioContext, AudioBuffer>()
+const reverbBusCache = new WeakMap<AudioNode, GainNode>()
+
 function createImpulse(context: BaseAudioContext) {
-  const seconds = 1.6
+  const cachedImpulse = impulseCache.get(context)
+  if (cachedImpulse) return cachedImpulse
+
+  const seconds = 5.5
   const frames = Math.floor(context.sampleRate * seconds)
   const impulse = context.createBuffer(2, frames, context.sampleRate)
+  const earlyReflections = [
+    [0.019, 0.62],
+    [0.032, 0.49],
+    [0.047, 0.37],
+    [0.061, 0.29],
+    [0.089, 0.22],
+    [0.124, 0.16],
+  ]
 
   for (let channel = 0; channel < impulse.numberOfChannels; channel += 1) {
     const data = impulse.getChannelData(channel)
     for (let index = 0; index < frames; index += 1) {
-      const fade = Math.pow(1 - index / frames, 3.5)
-      data[index] = (Math.random() * 2 - 1) * fade
+      const time = index / context.sampleRate
+      const fade = Math.exp(-time * 0.52) * Math.pow(1 - index / frames, 1.4)
+      data[index] = (Math.random() * 2 - 1) * fade * 0.72
+    }
+
+    for (const [time, gain] of earlyReflections) {
+      const offset = Math.floor((time + channel * 0.006) * context.sampleRate)
+      data[offset] += gain * (channel === 0 ? 1 : 0.86)
     }
   }
 
+  impulseCache.set(context, impulse)
   return impulse
 }
 
@@ -174,29 +251,60 @@ function scheduleVoice(
   startAt: number,
   midiNote: number,
   noteLength: number,
+  level = 1,
+  cutoffScale = 1,
 ) {
   const { parameters } = patch
-  const oscillator = context.createOscillator()
-  const filter = context.createBiquadFilter()
+  const voiceBus = context.createGain()
   const envelope = context.createGain()
+  const unisonCount = Math.max(1, Math.min(12, Math.round(parameters.unison)))
+  const oscillators: OscillatorNode[] = []
+  const periodicWave =
+    patch.waveform === 'wavetable' || patch.waveform === 'pulse'
+      ? createPeriodicWave(context, patch)
+      : null
 
-  if (patch.waveform === 'wavetable' || patch.waveform === 'pulse') {
-    oscillator.setPeriodicWave(createPeriodicWave(context, patch))
-  } else {
-    oscillator.type = patch.waveform
+  for (let index = 0; index < unisonCount; index += 1) {
+    const oscillator = context.createOscillator()
+    const filter = context.createBiquadFilter()
+    const voiceGain = context.createGain()
+    const panner = context.createStereoPanner()
+    const spreadPosition =
+      unisonCount === 1 ? 0 : (index / (unisonCount - 1)) * 2 - 1
+
+    if (periodicWave) {
+      oscillator.setPeriodicWave(periodicWave)
+    } else {
+      oscillator.type =
+        patch.waveform === 'triangle' || patch.waveform === 'sawtooth'
+          ? patch.waveform
+          : 'sine'
+    }
+
+    oscillator.frequency.value = 440 * Math.pow(2, (midiNote - 69) / 12)
+    oscillator.detune.value = parameters.detune + spreadPosition * parameters.spread
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(
+      Math.max(100, parameters.cutoff * cutoffScale),
+      startAt,
+    )
+    filter.Q.setValueAtTime(parameters.resonance, startAt)
+    voiceGain.gain.value = 1
+    panner.pan.value = spreadPosition * (parameters.spread / 100)
+
+    oscillator.connect(filter)
+    filter.connect(voiceGain)
+    voiceGain.connect(panner)
+    panner.connect(voiceBus)
+    oscillator.start(startAt)
+    oscillators.push(oscillator)
   }
-
-  oscillator.frequency.value = 440 * Math.pow(2, (midiNote - 69) / 12)
-  oscillator.detune.value = parameters.detune
-  filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(parameters.cutoff, startAt)
-  filter.Q.setValueAtTime(parameters.resonance, startAt)
 
   const attack = Math.max(0.005, parameters.attack)
   const decay = Math.max(0.005, parameters.decay)
   const sustain = Math.max(0.001, parameters.sustain)
   const release = Math.max(0.03, parameters.release)
-  const peak = 0.58
+  const peak = (0.58 * level) / unisonCount
   const sustainAt = startAt + attack + decay
   const releaseAt = sustainAt + noteLength
 
@@ -206,37 +314,44 @@ function scheduleVoice(
   envelope.gain.setValueAtTime(peak * sustain, releaseAt)
   envelope.gain.exponentialRampToValueAtTime(0.0001, releaseAt + release)
 
-  oscillator.connect(filter)
-  filter.connect(envelope)
-  envelope.connect(output)
+  voiceBus.connect(envelope)
 
-  if (parameters.delay > 0) {
-    const delay = context.createDelay(1.2)
-    const feedback = context.createGain()
-    const wet = context.createGain()
-    delay.delayTime.value = 0.24
-    feedback.gain.value = Math.min(0.58, 0.16 + parameters.delay * 0.4)
-    wet.gain.value = parameters.delay
-    envelope.connect(delay)
-    delay.connect(wet)
-    wet.connect(output)
-    delay.connect(feedback)
-    feedback.connect(delay)
+  const reverbAmount = Math.max(0, Math.min(1, parameters.reverb))
+  const dry = context.createGain()
+  dry.gain.value = Math.sqrt(1 - reverbAmount)
+  envelope.connect(dry)
+  dry.connect(output)
+
+  if (reverbAmount > 0) {
+    let reverbInput = reverbBusCache.get(output)
+    if (!reverbInput) {
+      reverbInput = context.createGain()
+      const preDelay = context.createDelay(0.12)
+      const convolver = context.createConvolver()
+      const damping = context.createBiquadFilter()
+      const wet = context.createGain()
+      preDelay.delayTime.value = 0.032
+      convolver.buffer = createImpulse(context)
+      damping.type = 'lowpass'
+      damping.frequency.value = 7600
+      wet.gain.value = Math.sqrt(reverbAmount)
+      reverbInput.connect(preDelay)
+      preDelay.connect(convolver)
+      convolver.connect(damping)
+      damping.connect(wet)
+      wet.connect(output)
+      reverbBusCache.set(output, reverbInput)
+    }
+    envelope.connect(reverbInput)
   }
 
-  if (parameters.reverb > 0) {
-    const reverb = context.createConvolver()
-    const wet = context.createGain()
-    reverb.buffer = createImpulse(context)
-    wet.gain.value = parameters.reverb
-    envelope.connect(reverb)
-    reverb.connect(wet)
-    wet.connect(output)
+  const stopAt = releaseAt + release + 0.05
+  for (const oscillator of oscillators) {
+    oscillator.stop(stopAt)
   }
-
-  oscillator.start(startAt)
-  oscillator.stop(releaseAt + release + 0.05)
 }
+
+const TEMPO = 82
 
 export async function playSynthPatch(
   context: AudioContext,
@@ -247,7 +362,26 @@ export async function playSynthPatch(
   const output = context.createGain()
   output.gain.value = 0.42
   output.connect(context.destination)
-  scheduleVoice(context, output, patch, context.currentTime + 0.015, midiNote, 0.18)
+  const startAt = context.currentTime + 0.015
+  scheduleVoice(context, output, patch, startAt, midiNote, 0.18)
+
+  const echoCount =
+    patch.parameters.delay > 0
+      ? Math.max(1, Math.round(2 + patch.parameters.delay * 3))
+      : 0
+  const echoInterval = (60 / TEMPO) * patch.parameters.delayBeats
+  for (let echo = 1; echo <= echoCount; echo += 1) {
+    scheduleVoice(
+      context,
+      output,
+      patch,
+      startAt + echoInterval * echo,
+      midiNote,
+      0.18,
+      Math.pow(0.25 + patch.parameters.delay * 0.48, echo),
+      Math.pow(0.7, echo),
+    )
+  }
 }
 
 function toPcm16(sample: number) {
@@ -259,8 +393,22 @@ export async function renderPatchMp3(patch: SynthPatch) {
   const sampleRate = 44100
   const notes = [60, 64, 67, 72, 69, 67, 64, 62]
   const interval = 0.38
+  const echoCount =
+    patch.parameters.delay > 0
+      ? Math.max(1, Math.round(2 + patch.parameters.delay * 3))
+      : 0
+  const echoInterval = (60 / TEMPO) * patch.parameters.delayBeats
+  const lastNoteAt = 0.06 + (notes.length - 1) * interval
+  const echoTail = echoCount * echoInterval
+  const reverbTail = patch.parameters.reverb > 0 ? 5.5 : 0
   const duration =
-    notes.length * interval + patch.parameters.release + patch.parameters.delay * 2 + 2
+    lastNoteAt +
+    echoTail +
+    patch.parameters.attack +
+    patch.parameters.decay +
+    patch.parameters.release +
+    reverbTail +
+    0.5
   const frameCount = Math.ceil(sampleRate * duration)
   const offline = new OfflineAudioContext(2, frameCount, sampleRate)
   const output = offline.createGain()
@@ -268,7 +416,21 @@ export async function renderPatchMp3(patch: SynthPatch) {
   output.connect(offline.destination)
 
   notes.forEach((note, index) => {
-    scheduleVoice(offline, output, patch, 0.06 + index * interval, note, 0.2)
+    const startAt = 0.06 + index * interval
+    scheduleVoice(offline, output, patch, startAt, note, 0.2)
+
+    for (let echo = 1; echo <= echoCount; echo += 1) {
+      scheduleVoice(
+        offline,
+        output,
+        patch,
+        startAt + echoInterval * echo,
+        note,
+        0.2,
+        Math.pow(0.25 + patch.parameters.delay * 0.48, echo),
+        Math.pow(0.7, echo),
+      )
+    }
   })
 
   const rendered = await offline.startRendering()

@@ -421,16 +421,28 @@ function App() {
                       <span>{spec.label}</span>
                       <output>{formatParameter(key, editingPatch.parameters[key])}</output>
                     </span>
-                    <input
-                      type="range"
-                      min={spec.min}
-                      max={spec.max}
-                      step={spec.step}
-                      value={editingPatch.parameters[key]}
-                      onChange={(event) =>
-                        updateParameter(editingPatch.id, key, Number(event.currentTarget.value))
-                      }
-                    />
+                    {key === 'delayBeats' ? (
+                      <select
+                        value={editingPatch.parameters[key]}
+                        onChange={(event) =>
+                          updateParameter(editingPatch.id, key, Number(event.currentTarget.value))
+                        }
+                      >
+                        <option value={1}>1/4 note</option>
+                        <option value={2}>1/2 note</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="range"
+                        min={spec.min}
+                        max={spec.max}
+                        step={spec.step}
+                        value={editingPatch.parameters[key]}
+                        onChange={(event) =>
+                          updateParameter(editingPatch.id, key, Number(event.currentTarget.value))
+                        }
+                      />
+                    )}
                   </label>
                 )
               })}

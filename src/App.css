@@ -649,6 +649,17 @@
   cursor: pointer;
 }
 
+.parameter-control select {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 6px;
+  color: #e9d8ff;
+  background: #17121e;
+  font: 10px var(--mono);
+}
+
 .export-bar {
   display: flex;
   align-items: center;
